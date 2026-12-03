@@ -160,6 +160,7 @@ restart).
 ### With Homebrew (recommended)
 
 ```bash
+brew trust roccodedog/tap        # Homebrew 7+ only loads third-party taps you trust
 brew install roccodedog/tap/matibar
 brew services start matibar
 ```
