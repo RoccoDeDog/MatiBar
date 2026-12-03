@@ -48,6 +48,15 @@ frameworks, no dependencies — just the system APIs that Apple's own Touch Bar 
 
 - **10-bar display brightness** (`DisplayServices`) — tap, drag, or use the sun − / +
   buttons. A safety floor keeps the screen from going fully black by accident.
+- **⌨ Keyboard backlight** — tap the keyboard button for its own 10-bar view (tap it again
+  to go back). On the 13" models only Apple's Control Strip could change the backlight, so
+  with it hidden there was no way to bring the keys back; now there is.
+
+![keyboard backlight](screenshots/keyboard.png)
+
+- Setting the level by hand turns ambient-light auto-adjust off, so the room light can't
+  override your choice. **Hold ⌨** to turn auto-adjust back on (or off); a small ⋯ badge on
+  the icon means it's on.
 
 ## Day & weather view — tap the clock
 
@@ -112,6 +121,7 @@ What makes it different:
 | **Album art / song** | Loop the current song. Skipping or a new song ends the loop. |
 | ⏯ **Play / pause** | Open / close the visualizer. |
 | **Visualizer pixels** | Switch visualizer style (horizontal ↔ mirror). |
+| ⌨ **Keyboard** (brightness view) | Turn keyboard-backlight auto-adjust on / off. |
 | ☀ **Sun** | **Blackout**: screen and keyboard backlight off, only ☀ 🔊 ✳ stay on the bar. Tap ☀ to come back. |
 | **Clock** | Open Calendar. |
 | **Weather view** | Open the Weather app. |

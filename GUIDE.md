@@ -21,6 +21,7 @@ Audio y Claude quedan siempre fijos a la derecha: los paneles cambian solo lo qu
 | **Carátula / canción** | Repite la canción actual (loop). Pasar de canción o que empiece otra lo apaga. |
 | ⏯ **Play / pausa** | Abre / cierra el visualizador. |
 | **Píxeles del visualizador** | Alterna entre horizontal y espejo. |
+| ⌨ **Teclado** (en brillo) | Prende / apaga el automático de la luz del teclado. |
 | ☀ **Sol** | **Blackout**: pantalla y teclado apagados; en la barra quedan solo ☀ 🔊 ✳. Tocá ☀ para volver. |
 | **Reloj** | Abre Calendario. |
 | **Vista del clima** | Abre la app Clima. |
@@ -78,6 +79,8 @@ defaults write com.mati.matibar loopColor red     # o white
 ## Modo brillo (tocar ☀ dentro de audio)
 - **10 barras** de brillo de pantalla; tocá, arrastrá o usá los soles − / +.
 - Hay un piso de seguridad: desde acá la pantalla nunca queda en negro por accidente.
+- **⌨ Luz del teclado**: tocá el botón del teclado y aparecen sus propias 10 barras (y − / +); tocalo otra vez para volver al brillo. En los MacBook de 13" solo el Control Strip de Apple la controlaba, y MatiBar lo tapa: ahora se ajusta desde acá.
+- Ajustarla a mano apaga el modo automático (para que la luz del ambiente no te cambie el nivel). **Mantené ⌨** para prenderlo o apagarlo; los puntitos (⋯) en el ícono significan automático activado.
 
 ## Blackout (mantener ☀)
 - Pantalla al 0 % y luz del teclado apagada **al mismo instante**; en la barra quedan solo ☀ 🔊 ✳. Ideal para escuchar música a oscuras.

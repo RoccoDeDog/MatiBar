@@ -27,7 +27,7 @@ static NSTouchBarItemIdentifier const kTray=@"com.mati.mb.tray", kClock=@"com.ma
   kPlay=@"com.mati.mb.play", kNext=@"com.mati.mb.next", kNow=@"com.mati.mb.now", kScrub=@"com.mati.mb.scrub",
   kBright=@"com.mati.mb.bright", kVol=@"com.mati.mb.vol", kVolDn=@"com.mati.mb.voldn", kVolUp=@"com.mati.mb.volup",
   kBright10=@"com.mati.mb.bright10", kBrDn=@"com.mati.mb.brdn", kBrUp=@"com.mati.mb.brup",
-  kWeather=@"com.mati.mb.weather",
+  kWeather=@"com.mati.mb.weather", kKbd=@"com.mati.mb.kbd", kKbd10=@"com.mati.mb.kbd10", kKbDn=@"com.mati.mb.kbdn", kKbUp=@"com.mati.mb.kbup",
   kViz=@"com.mati.mb.viz", kFlex=@"NSTouchBarItemIdentifierFlexibleSpace";
 static double BATT_W=806.0, NOW_W=160.0, VIZ_W=880.0;
 NSImage* claudeMark(CGFloat s, NSColor *color);
@@ -727,7 +727,7 @@ static void vzCell(uint8_t *buf,int W,int H,int x,int y,const float rgb[3]){
 - (void)powerChanged;
 @end
 @implementation AppDelegate{
-    NSTouchBar *_bar; NSButton *_clock,*_playBtn; LPButton *_audioBtn; BatteryView *_batt; NowView *_now; NSSlider *_scrub,*_volSlider,*_brightSlider;
+    NSTouchBar *_bar; NSButton *_clock,*_playBtn; LPButton *_audioBtn; BatteryView *_batt; NowView *_now; NSSlider *_scrub,*_volSlider,*_brightSlider,*_kbdSlider; LPButton *_kbdBtn;
     WeatherView *_weather; VizView *_viz; double _wlat,_wlon,_wfetchT,_locT; BOOL _haveFix; NSString *_wcity; CLLocationManager *_loc; CLGeocoder *_geo;
     BOOL _muted,_loop,_muteVis,_lastExt,_blackout; CFTimeInterval _plugT; int _preBlackMode; LPButton *_brightBtn; int _loopStyle; NSString *_loopTrack; NSColor *_loopTint;
     NSMutableDictionary *_cache; NSTimer *_anim,*_watch; dispatch_source_t _vzSrc,_hbSrc; int _vzSilent,_vzGen; int _tick,_mode,_lastVol; dispatch_queue_t _mq; double _dur,_elapsed,_lastScrub; BOOL _playing; NSString *_artTrack,*_player;
@@ -757,6 +757,7 @@ static void vzCell(uint8_t *buf,int W,int H,int x,int y,const float rgb[3]){
     CFRunLoopSourceRef s=IOPSNotificationCreateRunLoopSource(psCB,(__bridge void*)self); if(s){CFRunLoopAddSource(CFRunLoopGetMain(),s,kCFRunLoopCommonModes);CFRelease(s);}
     [self frame];
     if(getenv("MATIBAR_AUDIOMODE"))[self performSelector:@selector(goAudio) withObject:nil afterDelay:1.5];
+    if(getenv("MATIBAR_KBDMODE"))[self performSelector:@selector(goKbd) withObject:nil afterDelay:1.5];
     if(getenv("MATIBAR_BRIGHTMODE"))[self performSelector:@selector(goBright) withObject:nil afterDelay:1.5];
     if(getenv("MATIBAR_VIZCYCLE")){ double every=atof(getenv("MATIBAR_VIZCYCLE")); // prueba: rota de estilo cada N s (como mantener los píxeles)
         if(every>0) [NSTimer scheduledTimerWithTimeInterval:every repeats:YES block:^(NSTimer *t){ [self cycleVizStyle]; }]; }
@@ -774,7 +775,8 @@ static void vzCell(uint8_t *buf,int W,int H,int x,int y,const float rgb[3]){
 - (void)applyMode{
     if(_mode==0) _bar.defaultItemIdentifiers=@[kClock,kBatt,kFlex,kAudio,kClaude];
     else if(_mode==1) _bar.defaultItemIdentifiers=@[kPrev,kPlay,kNext,kNow,kScrub,kVolDn,kVol,kVolUp,kFlex,kBright,kAudio,kClaude];
-    else if(_mode==2) _bar.defaultItemIdentifiers=@[kFlex,kBrDn,kBright10,kBrUp,kFlex,kBright,kAudio,kClaude];
+    else if(_mode==2) _bar.defaultItemIdentifiers=@[kFlex,kBrDn,kBright10,kBrUp,kFlex,kKbd,kBright,kAudio,kClaude];
+    else if(_mode==6) _bar.defaultItemIdentifiers=@[kFlex,kKbDn,kKbd10,kKbUp,kFlex,kKbd,kBright,kAudio,kClaude]; // luz del teclado
     else if(_mode==3) _bar.defaultItemIdentifiers=@[kClock,kWeather]; // modo clima: solo reloj + panel del día
     else if(_mode==5) _bar.defaultItemIdentifiers=@[kPrev,kPlay,kNext,kViz]; // visualizador: transporte + píxeles
     else _bar.defaultItemIdentifiers=@[kFlex,kBright,kAudio,kClaude]; // blackout: solo los 3 botones
@@ -782,7 +784,20 @@ static void vzCell(uint8_t *buf,int W,int H,int x,int y,const float rgb[3]){
 }
 - (void)present{ DFRSystemModalShowsCloseBoxWhenFrontMost(NO); [NSTouchBar presentSystemModalTouchBar:_bar placement:1 systemTrayItemIdentifier:nil]; }
 - (void)goAudio{ _mode=1; [self applyMode]; [self refreshMedia]; }
-- (void)goBright{ _mode=2; [self applyMode]; if(_brightSlider){ _brightSlider.doubleValue=fmax(1,round(brightGet()*10)); [_brightSlider setNeedsDisplay:YES]; } }
+- (void)goBright{ _mode=2; [self applyMode]; [self updateKbdIcon]; if(_brightSlider){ _brightSlider.doubleValue=fmax(1,round(brightGet()*10)); [_brightSlider setNeedsDisplay:YES]; } }
+// ---- luz del teclado (⌨ dentro de brillo): en el MacBook de 13" solo el Control Strip la controlaba, y MatiBar lo tapa ----
+- (void)goKbd{ _mode=6; [self applyMode]; [self syncKbd]; }
+- (void)kbdTap{ if(_mode==6)[self goBright]; else [self goKbd]; }
+- (void)syncKbd{ float k=kbdGet(); if(_kbdSlider && k>=0){ _kbdSlider.doubleValue=round(k*10); [_kbdSlider setNeedsDisplay:YES]; } [self updateKbdIcon]; }
+- (void)updateKbdIcon{ if(!_kbdBtn)return; BOOL au=kbdAutoGet();
+    _kbdBtn.image=[NSImage imageWithSystemSymbolName:au?@"keyboard.badge.ellipsis":@"keyboard" accessibilityDescription:nil];
+    _kbdBtn.contentTintColor=(_mode==6)?[NSColor systemOrangeColor]:nil; }
+// mover la luz a mano apaga el automático, para que tu nivel no lo pise la luz ambiente; mantener ⌨ lo vuelve a prender
+- (void)kbdApply:(int)lv{ lv=lv<0?0:(lv>10?10:lv); if(kbdAutoGet())kbdAutoSet(NO); kbdSetNow(lv*0.1f); _kbdSlider.doubleValue=lv; [_kbdSlider setNeedsDisplay:YES]; [self updateKbdIcon]; }
+- (void)kbdSlid{ [self kbdApply:(int)llround(_kbdSlider.doubleValue)]; }
+- (void)kbDn{ [self kbdApply:(int)llround(_kbdSlider.doubleValue)-1]; }
+- (void)kbUp{ [self kbdApply:(int)llround(_kbdSlider.doubleValue)+1]; }
+- (void)kbdAutoToggle{ kbdAutoSet(!kbdAutoGet()); [self syncKbd]; }
 - (void)toggleAudio{ if(_blackout){ [self mPlay]; return; } _mode=(_mode==0)?1:0; [self applyMode]; if(_mode==1)[self refreshMedia]; }
 - (void)toggleBright{ if(_mode==1)[self goBright]; else [self goAudio]; }
 // El visualizador tiene su propio timer GCD estricto (30 fps): el NSTimer general de una app de fondo
@@ -857,6 +872,7 @@ static NSString *const vzKeys[VZS_COUNT]={@"horizontal",@"espejo"};
     if(_clock && _tick%30==0){ NSDateFormatter *df=[NSDateFormatter new]; df.dateFormat=@"HH:mm"; _clock.title=[df stringFromDate:[NSDate date]]; }
     if(_mode==3 && _weather){ _weather.phase+=1.0/30.0; _weather.needsDisplay=YES; if(CFAbsoluteTimeGetCurrent()-_wfetchT>600)[self fetchWeather]; }
     if((_mode==1||_mode==5) && _tick%30==5)[self refreshMedia];
+    if(_mode==6 && _tick%30==15)[self syncKbd];
     if(_mode==1 && _playing && _dur>0 && _tick%30!=5){ _elapsed+=1.0/30.0;
         if(_scrub && CFAbsoluteTimeGetCurrent()-_lastScrub>0.5) _scrub.doubleValue=fmin(1.0,_elapsed/_dur); }
     // loop: vigilar fin de canción (Spotify, cada 0.5s) / cambio de canción (sale del loop)
@@ -900,6 +916,14 @@ static NSString *const vzKeys[VZS_COUNT]={@"horizontal",@"espejo"};
         it.view=_brightBtn; out=it; }
     else if([id isEqual:kVolDn]){ it.view=[self imgBtn:@"speaker.wave.1.fill" sel:@selector(volDn)]; out=it; } // icono nativo bajar volumen
     else if([id isEqual:kVolUp]){ it.view=[self imgBtn:@"speaker.wave.3.fill" sel:@selector(volUp)]; out=it; } // subir volumen
+    else if([id isEqual:kKbd]){ _kbdBtn=[LPButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"keyboard" accessibilityDescription:nil] target:self action:@selector(kbdTap)];
+        _kbdBtn.bordered=NO; _kbdBtn.imagePosition=NSImageOnly; _kbdBtn.onLong=^{ [ws kbdAutoToggle]; }; // mantener -> luz automática on/off
+        [self updateKbdIcon]; it.view=_kbdBtn; out=it; }
+    else if([id isEqual:kKbDn]){ it.view=[self imgBtn:@"light.min" sel:@selector(kbDn)]; out=it; } // bajar luz del teclado
+    else if([id isEqual:kKbUp]){ it.view=[self imgBtn:@"light.max" sel:@selector(kbUp)]; out=it; } // subir luz del teclado
+    else if([id isEqual:kKbd10]){ SegCell *sc=[SegCell new]; sc.segs=10; _kbdSlider=[[NSSlider alloc] initWithFrame:NSMakeRect(0,0,520,30)]; [_kbdSlider setCell:sc];
+        _kbdSlider.minValue=0; _kbdSlider.maxValue=10; _kbdSlider.continuous=YES; _kbdSlider.target=self; _kbdSlider.action=@selector(kbdSlid);
+        float k=kbdGet(); _kbdSlider.doubleValue=round((k<0?0:k)*10); [_kbdSlider.widthAnchor constraintEqualToConstant:520].active=YES; it.view=_kbdSlider; out=it; }
     else if([id isEqual:kBrDn]){ it.view=[self imgBtn:@"sun.min.fill" sel:@selector(brDn)]; out=it; } // bajar brillo
     else if([id isEqual:kBrUp]){ it.view=[self imgBtn:@"sun.max.fill" sel:@selector(brUp)]; out=it; } // subir brillo
     else if([id isEqual:kVol]){ SegCell *sc=[SegCell new]; sc.segs=10; _volSlider=[[NSSlider alloc] initWithFrame:NSMakeRect(0,0,124,30)]; [_volSlider setCell:sc]; _volSlider.minValue=0; _volSlider.maxValue=10; _volSlider.continuous=YES; _volSlider.target=self; _volSlider.action=@selector(volSlid);
